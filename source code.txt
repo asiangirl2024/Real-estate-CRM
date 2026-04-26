@@ -1,0 +1,1097 @@
+source code 
+client.jsx 
+import { useEffect, useState } from "react";
+import { db } from "../firebase";
+import { collection, onSnapshot, addDoc } from "firebase/firestore";
+
+export default function Clients() {
+  const [clients, setClients] = useState([]);
+  const [open, setOpen] = useState(false);
+
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    property: "",
+    agent: "",
+  });
+
+  // ✅ Live Firestore listener (correct)
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, "clients"), (snapshot) => {
+      const liveClients = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+      setClients(liveClients);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const handleChange = (e) => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleAddClient = async (e) => {
+    e.preventDefault();
+
+    // Close modal instantly
+    setOpen(false);
+
+    try {
+      await addDoc(collection(db, "clients"), form);
+
+      // ❌ DO NOT update state here
+      // Firestore snapshot will update UI automatically
+
+      // Reset form
+      setForm({
+        name: "",
+        email: "",
+        phone: "",
+        property: "",
+        agent: "",
+      });
+    } catch (err) {
+      console.error("Firestore error:", err);
+      alert(err.message);
+    }
+  };
+
+  return (
+    <div style={{ padding: "20px", fontFamily: "Arial" }}>
+      <h1>Clients</h1>
+
+      <button
+        onClick={() => setOpen(true)}
+        style={{
+          backgroundColor: "black",
+          color: "white",
+          padding: "10px 15px",
+          border: "none",
+          borderRadius: "6px",
+          marginBottom: "15px",
+          cursor: "pointer",
+        }}
+      >
+        + Add New Client
+      </button>
+
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr style={{ background: "#f2f2f2", textAlign: "left" }}>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Property</th>
+            <th>Agent Assigned</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {clients.map((c) => (
+            <tr key={c.id} style={{ borderBottom: "1px solid #ddd" }}>
+              <td>{c.name}</td>
+              <td>{c.email}</td>
+              <td>{c.phone}</td>
+              <td>{c.property}</td>
+              <td>{c.agent}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {/* Modal */}
+      {open && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "100%",
+            backgroundColor: "rgba(0,0,0,0.5)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <div
+            style={{
+              background: "white",
+              padding: "20px",
+              width: "400px",
+              borderRadius: "10px",
+            }}
+          >
+            <h2>Add New Client</h2>
+
+            <form onSubmit={handleAddClient}>
+              {["name", "email", "phone", "property", "agent"].map(
+                (field) => (
+                  <input
+                    key={field}
+                    name={field}
+                    placeholder={field}
+                    value={form[field]}
+                    onChange={handleChange}
+                    style={{
+                      width: "100%",
+                      marginBottom: "10px",
+                      padding: "8px",
+                    }}
+                  />
+                )
+              )}
+
+              <button
+                type="submit"
+                style={{
+                  backgroundColor: "black",
+                  color: "white",
+                  padding: "10px",
+                  border: "none",
+                  width: "100%",
+                  cursor: "pointer",
+                }}
+              >
+                Save Client
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                style={{
+                  marginTop: "10px",
+                  width: "100%",
+                  padding: "10px",
+                  cursor: "pointer",
+                }}
+              >
+                Cancel
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+properties.jsx
+import { useEffect, useState } from "react";
+import { db } from "../firebase";
+import {
+  collection,
+  addDoc,
+  onSnapshot,
+  deleteDoc,
+  doc,
+} from "firebase/firestore";
+
+export default function Properties() {
+  const [search, setSearch] = useState("");
+  const [openModal, setOpenModal] = useState(false);
+  const [properties, setProperties] = useState([]);
+
+  const [form, setForm] = useState({
+    title: "",
+    location: "",
+    price: "",
+    bedrooms: "",
+    bathrooms: "",
+  });
+
+  // Load properties from Firestore
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, "properties"), (snapshot) => {
+      const data = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+      setProperties(data);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // Add property
+  const handleAddProperty = async () => {
+    if (!form.title || !form.location) return;
+
+    setOpenModal(false);
+
+    const newProperty = { ...form };
+
+    setForm({
+      title: "",
+      location: "",
+      price: "",
+      bedrooms: "",
+      bathrooms: "",
+    });
+
+    try {
+      await addDoc(collection(db, "properties"), newProperty);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Delete property
+  const handleDelete = async (id) => {
+    await deleteDoc(doc(db, "properties", id));
+  };
+
+  return (
+    <div style={{ padding: "30px", fontFamily: "Arial" }}>
+      {/* Heading */}
+      <h1>Properties</h1>
+      <p>manage your property listings</p>
+
+      {/* Top bar */}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          margin: "20px 0",
+        }}
+      >
+        <input
+          type="text"
+          placeholder="search properties by name or location"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          style={{
+            width: "60%",
+            padding: "10px",
+            borderRadius: "5px",
+            border: "1px solid gray",
+          }}
+        />
+
+        <button
+          onClick={() => setOpenModal(true)}
+          style={{
+            padding: "10px 15px",
+            borderRadius: "5px",
+            border: "none",
+            backgroundColor: "black",
+            color: "white",
+            cursor: "pointer",
+          }}
+        >
+          + add new property
+        </button>
+      </div>
+
+      {/* Property cards */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
+        {properties
+          .filter((p) => {
+            const title = (p.title || "").toLowerCase();
+            const location = (p.location || "").toLowerCase();
+            const q = search.toLowerCase();
+
+            return title.includes(q) || location.includes(q);
+          })
+          .map((p) => (
+            <div
+              key={p.id}
+              style={{
+                border: "1px solid #ccc",
+                borderRadius: 10,
+                padding: 15,
+                display: "flex",
+                justifyContent: "flex-start",
+                alignItems: "center",
+                gap: 20,
+              }}
+            >
+              {/* Left side */}
+              <div>
+                <strong>{p.title}</strong>
+                <div>{p.location}</div>
+
+                <div style={{ marginTop: 5, fontSize: 14 }}>
+                  Bedrooms: {p.bedrooms || 0} | Bathrooms: {p.bathrooms || 0}
+                </div>
+              </div>
+
+              {/* Price */}
+              <div style={{ fontWeight: "bold" }}>{p.price}</div>
+
+              {/* Delete */}
+              <button
+                onClick={() => handleDelete(p.id)}
+                style={{
+                  marginLeft: "auto",
+                  background: "black",
+                  color: "white",
+                  border: "none",
+                  padding: "6px 10px",
+                  borderRadius: 5,
+                  cursor: "pointer",
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          ))}
+      </div>
+
+      {/* Modal */}
+      {openModal && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "100%",
+            backgroundColor: "rgba(0,0,0,0.5)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <div
+            style={{
+              background: "white",
+              padding: 20,
+              borderRadius: 10,
+              width: "300px",
+            }}
+          >
+            <h3>Add New Property</h3>
+
+            <input
+              placeholder="Title"
+              value={form.title}
+              onChange={(e) => setForm({ ...form, title: e.target.value })}
+              style={{ width: "100%", marginBottom: 10, padding: 8 }}
+            />
+
+            <input
+              placeholder="Location"
+              value={form.location}
+              onChange={(e) => setForm({ ...form, location: e.target.value })}
+              style={{ width: "100%", marginBottom: 10, padding: 8 }}
+            />
+
+            <input
+              placeholder="Price"
+              value={form.price}
+              onChange={(e) => setForm({ ...form, price: e.target.value })}
+              style={{ width: "100%", marginBottom: 10, padding: 8 }}
+            />
+
+            <input
+              placeholder="Bedrooms"
+              value={form.bedrooms}
+              onChange={(e) =>
+                setForm({ ...form, bedrooms: e.target.value })
+              }
+              style={{ width: "100%", marginBottom: 10, padding: 8 }}
+            />
+
+            <input
+              placeholder="Bathrooms"
+              value={form.bathrooms}
+              onChange={(e) =>
+                setForm({ ...form, bathrooms: e.target.value })
+              }
+              style={{ width: "100%", marginBottom: 10, padding: 8 }}
+            />
+
+            <div style={{ display: "flex", justifyContent: "space-between" }}>
+              <button onClick={() => setOpenModal(false)}>Cancel</button>
+              <button onClick={handleAddProperty}>Add</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+} 
+deals.jsx
+import { useEffect, useState } from "react";
+import { db } from "../firebase";
+import {
+  collection,
+  addDoc,
+  onSnapshot,
+  updateDoc,
+  deleteDoc,
+  doc,
+} from "firebase/firestore";
+
+const stages = ["lead", "contacted", "showing", "negotiation", "closed"];
+
+export default function DealsPipeline() {
+  const [deals, setDeals] = useState({
+    lead: [],
+    contacted: [],
+    showing: [],
+    negotiation: [],
+    closed: [],
+  });
+
+  const [showModal, setShowModal] = useState(false);
+  const [form, setForm] = useState({
+    property: "",
+    client: "",
+    agent: "",
+    stage: "lead",
+  });
+
+  // Load deals (FIXED: prevents duplicates + clean snapshot handling)
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, "deals"), (snapshot) => {
+      const grouped = {
+        lead: [],
+        contacted: [],
+        showing: [],
+        negotiation: [],
+        closed: [],
+      };
+
+      snapshot.docs.forEach((d) => {
+        const data = { id: d.id, ...d.data() };
+
+        if (grouped[data.stage]) {
+          grouped[data.stage].push(data);
+        }
+      });
+
+      setDeals(grouped);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  // Add deal
+  const handleAddDeal = async () => {
+    if (!form.property || !form.client) return;
+
+    const newDeal = {
+      property: form.property,
+      client: form.client,
+      agent: form.agent,
+      stage: form.stage,
+      createdAt: new Date(),
+    };
+
+    try {
+      await addDoc(collection(db, "deals"), newDeal);
+
+      setForm({
+        property: "",
+        client: "",
+        agent: "",
+        stage: "lead",
+      });
+
+      setShowModal(false);
+    } catch (err) {
+      console.error("Error adding deal:", err);
+    }
+  };
+
+  // Delete deal
+  const handleDelete = async (id) => {
+    try {
+      await deleteDoc(doc(db, "deals", id));
+    } catch (err) {
+      console.error("Delete error:", err);
+    }
+  };
+
+  // Drag start
+  const handleDragStart = (e, deal) => {
+    e.dataTransfer.setData("dealId", deal.id);
+  };
+
+  // Drop
+  const handleDrop = async (e, toStage) => {
+    const dealId = e.dataTransfer.getData("dealId");
+    if (!dealId) return;
+
+    try {
+      await updateDoc(doc(db, "deals", dealId), {
+        stage: toStage,
+      });
+    } catch (err) {
+      console.error("Update error:", err);
+    }
+  };
+
+  const allowDrop = (e) => e.preventDefault();
+
+  return (
+    <div style={{ padding: "30px", fontFamily: "Arial" }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <h1>Deals Pipeline</h1>
+
+        <button
+          onClick={() => setShowModal(true)}
+          style={{
+            padding: "10px 15px",
+            borderRadius: "5px",
+            border: "none",
+            backgroundColor: "black",
+            color: "white",
+            cursor: "pointer",
+          }}
+        >
+          + add new deal
+        </button>
+      </div>
+
+      {/* Pipeline */}
+      <div
+        style={{
+          display: "flex",
+          gap: 15,
+          marginTop: 30,
+          overflowX: "auto",
+        }}
+      >
+        {stages.map((stage) => (
+          <div
+            key={stage}
+            onDrop={(e) => handleDrop(e, stage)}
+            onDragOver={allowDrop}
+            style={{
+              minWidth: 220,
+              background: "#f5f5f5",
+              padding: 10,
+              borderRadius: 10,
+            }}
+          >
+            <h3 style={{ textTransform: "capitalize" }}>
+              {stage} ({deals[stage]?.length || 0})
+            </h3>
+
+            {deals[stage]?.map((deal) => (
+              <div
+                key={deal.id}
+                draggable
+                onDragStart={(e) => handleDragStart(e, deal)}
+                style={{
+                  background: "white",
+                  padding: 10,
+                  margin: "10px 0",
+                  borderRadius: 8,
+                  border: "1px solid #ccc",
+                  cursor: "grab",
+                  position: "relative",
+                }}
+              >
+                <button
+                  onClick={() => handleDelete(deal.id)}
+                  style={{
+                    position: "absolute",
+                    top: 5,
+                    right: 5,
+                    background: "transparent",
+                    border: "none",
+                    color: "black",
+                    fontSize: 14,
+                    cursor: "pointer",
+                  }}
+                >
+                  ✕
+                </button>
+
+                <div>
+                  <b>{deal.property}</b>
+                </div>
+                <div>Client: {deal.client}</div>
+                <div>Agent: {deal.agent}</div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      {/* Modal */}
+      {showModal && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100%",
+            height: "100%",
+            background: "rgba(0,0,0,0.5)",
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+          }}
+        >
+          <div
+            style={{
+              background: "white",
+              padding: 20,
+              borderRadius: 10,
+              width: 300,
+            }}
+          >
+            <h3>Add New Deal</h3>
+
+            <input
+              placeholder="Property Name"
+              value={form.property}
+              onChange={(e) =>
+                setForm({ ...form, property: e.target.value })
+              }
+              style={{ width: "100%", marginBottom: 10, padding: 8 }}
+            />
+
+            <input
+              placeholder="Client Name"
+              value={form.client}
+              onChange={(e) =>
+                setForm({ ...form, client: e.target.value })
+              }
+              style={{ width: "100%", marginBottom: 10, padding: 8 }}
+            />
+
+            <input
+              placeholder="Agent Assigned"
+              value={form.agent}
+              onChange={(e) =>
+                setForm({ ...form, agent: e.target.value })
+              }
+              style={{ width: "100%", marginBottom: 10, padding: 8 }}
+            />
+
+            <select
+              value={form.stage}
+              onChange={(e) =>
+                setForm({ ...form, stage: e.target.value })
+              }
+              style={{ width: "100%", marginBottom: 10, padding: 8 }}
+            >
+              {stages.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+
+            <button
+              onClick={handleAddDeal}
+              style={{
+                width: "100%",
+                padding: 10,
+                background: "black",
+                color: "white",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              Add Deal
+            </button>
+
+            <button
+              onClick={() => setShowModal(false)}
+              style={{
+                width: "100%",
+                marginTop: 10,
+                padding: 10,
+                background: "#ccc",
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+dashboard.jsx
+import Card from "../components/ui/Card.jsx";
+import { useEffect, useState } from "react";
+import {
+  collection,
+  addDoc,
+  deleteDoc,
+  doc,
+  updateDoc,
+  onSnapshot,
+} from "firebase/firestore";
+import { db } from "../firebase"; // adjust path if needed
+
+export default function Dashboard() {
+  const [tasks, setTasks] = useState([]);
+  const [newTask, setNewTask] = useState("");
+
+  const tasksRef = collection(db, "tasks");
+
+  // ================= FIRESTORE REALTIME FETCH =================
+  useEffect(() => {
+    const unsub = onSnapshot(tasksRef, (snapshot) => {
+      const list = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      }));
+
+      setTasks(list);
+    });
+
+    return () => unsub();
+  }, []);
+
+  // ================= ADD TASK =================
+  const addTask = async () => {
+    if (!newTask.trim()) return;
+
+    await addDoc(tasksRef, {
+      text: newTask,
+      done: false,
+      createdAt: Date.now(),
+    });
+
+    setNewTask("");
+  };
+
+  // ================= TOGGLE TASK =================
+  const toggleTask = async (id, current) => {
+    const taskDoc = doc(db, "tasks", id);
+
+    await updateDoc(taskDoc, {
+      done: !current,
+    });
+  };
+
+  // ================= DELETE TASK =================
+  const deleteTask = async (id) => {
+    const taskDoc = doc(db, "tasks", id);
+    await deleteDoc(taskDoc);
+  };
+
+  return (
+    <div>
+      <h1>Dashboard</h1>
+
+      {/* ================= KPI CARDS ================= */}
+      <div style={{ display: "flex", gap: 10, marginTop: 10 }}>
+        <Card title="Listings" value="5" color="#08234f" />
+        <Card title="Leads" value="12" color="#100647" />
+        <Card title="Deals Closed" value="2" color="#150560" />
+      </div>
+
+      {/* ================= TASK CHECKLIST ================= */}
+      <div
+        style={{
+          marginTop: 30,
+          padding: 20,
+          border: "1px solid #ddd",
+          borderRadius: 16,
+          maxWidth: 500,
+        }}
+      >
+        <h3>Activities & Task Checklist</h3>
+
+        {/* Input */}
+        <div style={{ display: "flex", gap: 10, marginBottom: 15 }}>
+          <input
+            value={newTask}
+            onChange={(e) => setNewTask(e.target.value)}
+            placeholder="add a new task....."
+            style={{
+              flex: 1,
+              padding: 8,
+              borderRadius: 8,
+              border: "1px solid #ccc",
+            }}
+          />
+          <button onClick={addTask}>+</button>
+        </div>
+
+        {/* Task List */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {tasks.map((task) => (
+            <div
+              key={task.id}
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                padding: 10,
+                border: "1px solid #eee",
+                borderRadius: 8,
+              }}
+            >
+              <div style={{ display: "flex", gap: 10 }}>
+                <input
+                  type="checkbox"
+                  checked={task.done}
+                  onChange={() => toggleTask(task.id, task.done)}
+                />
+                <span
+                  style={{
+                    textDecoration: task.done ? "line-through" : "none",
+                  }}
+                >
+                  {task.text}
+                </span>
+              </div>
+
+              <button onClick={() => deleteTask(task.id)}>🗑</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+login.jsx
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { users } from "../data/users";
+
+export default function Login() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+
+  const handleLogin = () => {
+    const foundUser = users.find(
+      (u) => u.email === email && u.password === password
+    );
+
+    if (!foundUser) {
+      setError("Invalid credentials");
+      return;
+    }
+
+    localStorage.setItem("user", JSON.stringify(foundUser));
+    navigate("/");
+  };
+
+  return (
+    <div
+      style={{
+        height: "100vh",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        backgroundColor: "#0b1f3a", // navy blue
+      }}
+    >
+      <div
+        style={{
+          width: 340,
+          padding: 30,
+          background: "white",
+          borderRadius: 12,
+          textAlign: "center",
+        }}
+      >
+        <h1 style={{ marginBottom: 5 }}>RealEstate CRM</h1>
+        <h3 style={{ marginTop: 0, marginBottom: 20, fontWeight: 400 }}>
+          Login
+        </h3>
+
+        <input
+          placeholder="Email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          style={{ width: "100%", marginBottom: 10, padding: 8 }}
+        />
+
+        <input
+          placeholder="Password"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          style={{ width: "100%", marginBottom: 10, padding: 8 }}
+        />
+
+        {error && <p style={{ color: "red" }}>{error}</p>}
+
+        <button
+          onClick={handleLogin}
+          style={{
+            width: "100%",
+            padding: 10,
+            backgroundColor: "#0b1f3a",
+            color: "white",
+            border: "none",
+            cursor: "pointer",
+            borderRadius: 6,
+          }}
+        >
+          Login
+        </button>
+      </div>
+    </div>
+  );
+}
+app.jsx
+import { Routes, Route } from "react-router-dom";
+import Layout from "./components/layout/Layout.jsx";
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
+
+import Login from "./pages/Login.jsx";
+import Dashboard from "./pages/Dashboard.jsx";
+import Deals from "./pages/Deals.jsx";
+import Properties from "./pages/Properties.jsx";
+import Clients from "./pages/Clients.jsx";
+import Settings from "./pages/Settings.jsx";
+
+export default function App() {
+  return (
+    <Routes>
+      {/* Public */}
+      <Route path="/login" element={<Login />} />
+
+      {/* Private */}
+      <Route
+        path="/"
+        element={
+          <ProtectedRoute>
+            <Layout />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Dashboard />} />
+        <Route path="deals" element={<Deals />} />
+        <Route path="properties" element={<Properties />} />
+        <Route path="clients" element={<Clients />} />
+        <Route path="settings" element={<Settings />} />
+      </Route>
+    </Routes>
+  );
+}
+main.jsx
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
+import App from "./App.jsx";
+import { AuthProvider } from "./context/AuthContext";
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <BrowserRouter>
+      <AuthProvider>
+      <App />
+    </AuthProvider>
+  </BrowserRouter>
+);
+layout 
+header.jsx
+import { useNavigate } from "react-router-dom";
+import { signOut } from "firebase/auth";
+import { auth } from "../../firebase";
+import { useAuth } from "../../context/AuthContext";
+
+export default function Header() {
+  const navigate = useNavigate();
+  const { user, profile } = useAuth();
+
+  const logout = async () => {
+    await signOut(auth);
+    navigate("/login");
+  };
+
+  // ✅ priority: Firestore name → Auth displayName → email
+  const displayName =
+    profile?.name ||
+    user?.displayName ||
+    user?.email?.split("@")[0] ||
+    "User";
+
+  return (
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        padding: "10px 20px",
+        borderBottom: "1px solid #ddd",
+      }}
+    >
+      <h3 style={{ margin: 0 }}>Real Estate CRM</h3>
+
+      <div style={{ flex: 1, textAlign: "center" }}>
+        <strong>Welcome, {displayName}</strong>
+      </div>
+
+      <div>
+        <button onClick={logout}>Logout</button>
+      </div>
+    </div>
+  );
+}
+layout 
+sidebar.jsx
+import { NavLink } from "react-router-dom";
+
+export default function Sidebar() {
+  // 🔹 Read logged-in user
+  const user = JSON.parse(localStorage.getItem("user"));
+
+  return (
+    <div
+      style={{
+        width: 220,
+        background: "#1e293b",
+        color: "white",
+        padding: 20,
+        minHeight: "100vh",
+      }}
+    >
+      <h2>CRM</h2>
+
+      <ul style={{ listStyle: "none", padding: 0, lineHeight: "2.2em" }}>
+        <li>
+          <NavLink to="/" style={{ color: "white", textDecoration: "none" }}>
+            Dashboard
+          </NavLink>
+        </li>
+
+        <li>
+          <NavLink to="/deals" style={{ color: "white", textDecoration: "none" }}>
+            Deals
+          </NavLink>
+        </li>
+
+        <li>
+          <NavLink to="/properties" style={{ color: "white", textDecoration: "none" }}>
+            Properties
+          </NavLink>
+        </li>
+
+        <li>
+          <NavLink to="/clients" style={{ color: "white", textDecoration: "none" }}>
+            Clients
+          </NavLink>
+        </li>
+
+        {/* ✅ Only admin can see Settings */}
+        {user?.role === "admin" && (
+          <li>
+            <NavLink to="/settings" style={{ color: "white", textDecoration: "none" }}>
+              Settings
+            </NavLink>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
